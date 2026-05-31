@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOQ Estimation Dashboard — Shree Residency</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface2: #f7f8fa;
+    --border: #e2e6ea;
+    --text: #1a202c;
+    --text2: #6b7280;
+    --text3: #9ca3af;
+    --blue: #1d4ed8;
+    --blue-light: #eff6ff;
+    --blue-mid: #3b82f6;
+    --orange: #ea580c;
+    --orange-light: #fff7ed;
+    --green: #16a34a;
+    --green-light: #f0fdf4;
+    --red: #dc2626;
+    --red-light: #fef2f2;
+    --amber: #d97706;
+    --amber-light: #fffbeb;
+    --navy: #1e3a5f;
+    --sidebar-w: 200px;
+    --header-h: 56px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0;
+    width: var(--sidebar-w); background: var(--navy);
+    display: flex; flex-direction: column; z-index: 100;
+  }
+  .sidebar-logo {
+    padding: 18px 16px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sidebar-logo .logo-title { color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
+  .sidebar-logo .logo-sub { color: rgba(255,255,255,0.45); font-size: 11px; margin-top: 2px; }
+  .nav-section { padding: 16px 10px 4px; }
+  .nav-label { color: rgba(255,255,255,0.3); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 0 6px; margin-bottom: 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 7px; cursor: pointer;
+    color: rgba(255,255,255,0.55); font-size: 13px; margin-bottom: 2px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.85); }
+  .nav-item.active { background: rgba(255,255,255,0.12); color: #fff; font-weight: 500; }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sidebar-footer { margin-top: auto; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .sidebar-footer p { color: rgba(255,255,255,0.3); font-size: 11px; }
+
+  /* ── MAIN ── */
+  .main { margin-left: var(--sidebar-w); min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    height: var(--header-h); background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-left { display: flex; flex-direction: column; }
+  .topbar-left h1 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar-left p { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .tb-badge {
+    font-size: 11px; padding: 4px 10px; border-radius: 20px; font-weight: 500;
+  }
+  .tb-badge.live { background: #dcfce7; color: #15803d; }
+  .tb-date { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .tb-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--navy); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+
+  /* ── FILTER BAR ── */
+  .filterbar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 10px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .filter-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  .filter-btn {
+    font-size: 12px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); cursor: pointer;
+    font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+  }
+  .filter-btn:hover, .filter-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .filter-sep { width: 1px; height: 20px; background: var(--border); }
+
+  /* ── CONTENT ── */
+  .content { padding: 20px 24px; flex: 1; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; position: relative; overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .kpi-card.blue::before { background: var(--blue-mid); }
+  .kpi-card.orange::before { background: var(--orange); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.red::before { background: var(--red); }
+  .kpi-icon {
+    width: 34px; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 10px;
+  }
+  .kpi-icon.blue { background: var(--blue-light); }
+  .kpi-icon.orange { background: var(--orange-light); }
+  .kpi-icon.green { background: var(--green-light); }
+  .kpi-icon.red { background: var(--red-light); }
+  .kpi-icon svg { width: 18px; height: 18px; }
+  .kpi-label { font-size: 11px; color: var(--text2); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .kpi-val { font-size: 24px; font-weight: 600; color: var(--text); font-family: 'DM Mono', monospace; }
+  .kpi-sub { font-size: 11px; margin-top: 5px; display: flex; align-items: center; gap: 4px; }
+  .tag-up { color: var(--red); } .tag-dn { color: var(--green); } .tag-neu { color: var(--text2); }
+
+  /* ── CHART GRID ── */
+  .chart-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .chart-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-hdr { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chart-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .chart-badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 500; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── VARIANCE TABLE ── */
+  .var-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .var-table th {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--text2); padding: 8px 12px; text-align: left;
+    border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  .var-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .var-table tr:last-child td { border-bottom: none; font-weight: 600; background: var(--surface2); }
+  .var-table tr:hover td { background: #f9fafb; }
+  .pill { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+  .pill.over { background: #fef2f2; color: #dc2626; }
+  .pill.under { background: #f0fdf4; color: #16a34a; }
+  .pill.ok { background: #f1f5f9; color: #475569; }
+
+  /* ── RATE ANALYSIS CARD ── */
+  .rate-bar-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .rate-bar-label { font-size: 12px; color: var(--text); min-width: 140px; }
+  .rate-bar-track { flex: 1; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+  .rate-bar-fill { height: 100%; border-radius: 4px; }
+  .rate-bar-val { font-size: 12px; font-weight: 500; color: var(--text); min-width: 70px; text-align: right; font-family: 'DM Mono', monospace; }
+
+  /* ── PROGRESS RING ── */
+  .progress-section { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 8px 0; }
+  .ring-wrap { text-align: center; }
+  .ring-label { font-size: 11px; color: var(--text2); margin-top: 6px; }
+  .ring-val { font-size: 15px; font-weight: 600; color: var(--text); }
+
+  /* ── FOOTER ── */
+  .footer { padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+  .footer p { font-size: 11px; color: var(--text3); }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-title">EstimateBI</div>
+    <div class="logo-sub">Shree Residency, Solapur</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Reports</div>
+    <div class="nav-item active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Overview
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      BOQ Detail
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      Rate Analysis
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Variance
+    </div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Settings</div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Preferences
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export
+    </div>
+  </div>
+  <div class="sidebar-footer">
+    <p>Prepared by: D. A. Chavan</p>
+    <p style="margin-top:3px">Estimation Engineer</p>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>BOQ Estimation &amp; Cost Dashboard</h1>
+      <p>G+2 Residential Building &mdash; Shree Residency, Solapur</p>
+    </div>
+    <div class="topbar-right">
+      <span class="tb-badge live">● Live</span>
+      <span class="tb-date">May 2025</span>
+      <div class="tb-avatar">DC</div>
+    </div>
+  </header>
+
+  <!-- FILTER BAR -->
+  <div class="filterbar">
+    <span class="filter-label">Filter by trade:</span>
+    <button class="filter-btn active" onclick="filterTrade('all',this)">All chapters</button>
+    <button class="filter-btn" onclick="filterTrade('civil',this)">Civil</button>
+    <button class="filter-btn" onclick="filterTrade('finishing',this)">Finishing</button>
+    <button class="filter-btn" onclick="filterTrade('structure',this)">Structure</button>
+    <div class="filter-sep"></div>
+    <span class="filter-label">View:</span>
+    <button class="filter-btn active">Estimated vs Revised</button>
+    <button class="filter-btn">Unit rates</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+      <div class="kpi-card blue">
+        <div class="kpi-icon blue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </div>
+        <div class="kpi-label">Total estimated cost</div>
+        <div class="kpi-val" id="kpiTotal">₹15.87L</div>
+        <div class="kpi-sub tag-neu">7 trade chapters &middot; G+2 floors</div>
+      </div>
+      <div class="kpi-card orange">
+        <div class="kpi-icon orange">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div class="kpi-label">Revised cost</div>
+        <div class="kpi-val" id="kpiRevised">₹16.20L</div>
+        <div class="kpi-sub tag-up">▲ +₹33,000 over estimate</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-icon red">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div class="kpi-label">Budget variance</div>
+        <div class="kpi-val">+2.08%</div>
+        <div class="kpi-sub tag-up">▲ Steel &amp; masonry over</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-icon green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div class="kpi-label">Contingency (5%)</div>
+        <div class="kpi-val">₹81,000</div>
+        <div class="kpi-sub tag-neu">Included in final bid</div>
+      </div>
+    </div>
+
+    <!-- ROW 1: Bar + Donut -->
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">Estimated vs revised cost by trade</div>
+            <div class="chart-sub">All chapters &mdash; ₹ values</div>
+          </div>
+          <span class="chart-badge" style="background:#eff6ff;color:#1d4ed8">Grouped bar</span>
+        </div>
+        <div class="legend-row">
+          <div class="leg-item"><span class="leg-dot" style="background:#3b82f6"></span>Estimated</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#ea580c"></span>Revised</div>
+        </div>
+        <div style="position:relative;height:230px;">
+          <canvas id="barChart" role="img" aria-label="Grouped bar chart comparing estimated and revised cost per trade chapter">Estimated vs revised costs for 7 trade chapters.</canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">Cost distribution</div>
+            <div class="chart-sub">% share by trade</div>
+          </div>
+          <span class="chart-badge" style="background:#fff7ed;color:#ea580c">Donut</span>
+        </div>
+        <div id="pieLegend" class="legend-row"></div>
+        <div style="position:relative;height:210px;">
+          <canvas id="donutChart" role="img" aria-label="Donut chart showing percentage cost distribution across trade chapters">Cost share: Concrete 32.8%, Steel 15.9%, Earthwork 9.1%, Masonry 11.8%, Flooring 7.2%, Plastering 6.0%, Doors/Windows 10.9%.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Line + Rate bars -->
+    <div class="chart-row2">
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">Cumulative cost build-up</div>
+            <div class="chart-sub">Estimated vs revised, chapter by chapter</div>
+          </div>
+          <span class="chart-badge" style="background:#f0fdf4;color:#16a34a">Line</span>
+        </div>
+        <div class="legend-row">
+          <div class="leg-item"><span class="leg-dot" style="background:#3b82f6"></span>Estimated (cumulative)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#ea580c; opacity:0.7"></span>Revised (cumulative)</div>
+        </div>
+        <div style="position:relative;height:210px;">
+          <canvas id="lineChart" role="img" aria-label="Line chart showing cumulative estimated vs revised cost build-up across 7 trade chapters">Cumulative cost builds from A to G, reaching 15.87L estimated and 16.20L revised.</canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">Rate analysis — M20 RCC (per m³)</div>
+            <div class="chart-sub">Material &amp; labour component breakdown</div>
+          </div>
+          <span class="chart-badge" style="background:#f1f5f9;color:#475569">Breakdown</span>
+        </div>
+        <div style="margin-top:8px;" id="rateBars"></div>
+        <div style="border-top:1px solid #e2e6ea;margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:#6b7280;font-weight:600;">Analysis rate (per m³)</span>
+          <span style="font-size:16px;font-weight:700;font-family:'DM Mono',monospace;color:#1d4ed8;">₹7,429</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- VARIANCE TABLE -->
+    <div class="chart-card" style="margin-bottom:20px;">
+      <div class="chart-hdr">
+        <div>
+          <div class="chart-title">Budget variance tracker</div>
+          <div class="chart-sub">Trade-wise comparison — estimated vs revised with variance status</div>
+        </div>
+        <span class="chart-badge" style="background:#f1f5f9;color:#475569">IS 1200 reference</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="var-table">
+          <thead>
+            <tr>
+              <th>Chapter</th>
+              <th>Trade</th>
+              <th style="text-align:right">Estimated (₹)</th>
+              <th style="text-align:right">Revised (₹)</th>
+              <th style="text-align:right">Variance (₹)</th>
+              <th style="text-align:right">Var %</th>
+              <th style="text-align:center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="varTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW: Progress + SQL insight -->
+    <div class="chart-row2">
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">Budget utilisation</div>
+            <div class="chart-sub">Revised vs estimated per chapter</div>
+          </div>
+        </div>
+        <div style="position:relative;height:220px;">
+          <canvas id="hbarChart" role="img" aria-label="Horizontal bar chart showing budget utilisation percentage per trade chapter">Budget utilisation percentages for each trade chapter, ranging from 98% to 102%.</canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-hdr">
+          <div>
+            <div class="chart-title">SQL rate query — historical trends</div>
+            <div class="chart-sub">Regional rate analysis, Q1–Q2 2025</div>
+          </div>
+          <span class="chart-badge" style="background:#f1f5f9;color:#475569">SQL insight</span>
+        </div>
+        <div style="background:#1e293b;border-radius:8px;padding:14px;margin-bottom:14px;font-family:'DM Mono',monospace;font-size:12px;color:#94a3b8;line-height:1.8;">
+          <span style="color:#7dd3fc">SELECT</span> trade, <span style="color:#7dd3fc">AVG</span>(unit_rate) <span style="color:#7dd3fc">AS</span> avg_rate,<br>
+          &nbsp;&nbsp;<span style="color:#7dd3fc">MAX</span>(unit_rate) <span style="color:#7dd3fc">AS</span> peak_rate<br>
+          <span style="color:#7dd3fc">FROM</span> rate_master<br>
+          <span style="color:#7dd3fc">WHERE</span> region = <span style="color:#86efac">'Solapur'</span><br>
+          &nbsp;&nbsp;<span style="color:#7dd3fc">AND</span> quarter = <span style="color:#86efac">'Q2-2025'</span><br>
+          <span style="color:#7dd3fc">GROUP BY</span> trade<br>
+          <span style="color:#7dd3fc">ORDER BY</span> avg_rate <span style="color:#7dd3fc">DESC</span>;
+        </div>
+        <div id="sqlResults"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <p>Estimation &amp; BOQ Dashboard &mdash; Shree Residency, Solapur &nbsp;|&nbsp; Prepared by: Dnyaneshwari A. Chavan, Estimation Engineer &nbsp;|&nbsp; Reference: IS 1200 &bull; DSR 2024 &bull; Q2 2025 Market Rates &nbsp;|&nbsp; Tools: Excel &bull; Power BI &bull; SQL &bull; AutoCAD</p>
+  </div>
+</div>
+
+<script>
+const trades = [
+  { ch:'A', name:'Earthwork',      est:145000, rev:148500 },
+  { ch:'B', name:'Concrete work',  est:520000, rev:518000 },
+  { ch:'C', name:'Masonry',        est:188000, rev:192000 },
+  { ch:'D', name:'Plastering',     est: 96000, rev: 95500 },
+  { ch:'E', name:'Flooring',       est:112000, rev:114000 },
+  { ch:'F', name:'Steel reinf.',   est:252000, rev:258000 },
+  { ch:'G', name:'Doors/Windows',  est:174000, rev:174000 },
+];
+const colors = ['#3b82f6','#1d9e75','#ea580c','#d97706','#7c3aed','#dc2626','#0891b2'];
+const totalEst = trades.reduce((s,t)=>s+t.est,0);
+
+function inr(v){ return '₹'+Math.round(v).toLocaleString('en-IN'); }
+
+// ── BAR CHART ──
+new Chart(document.getElementById('barChart'),{
+  type:'bar',
+  data:{
+    labels: trades.map(t=>t.ch+' — '+t.name),
+    datasets:[
+      { label:'Estimated', data:trades.map(t=>t.est), backgroundColor:'#3b82f6', borderRadius:4, borderSkipped:false },
+      { label:'Revised',   data:trades.map(t=>t.rev), backgroundColor:'#ea580c', borderRadius:4, borderSkipped:false }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>inr(c.raw) } } },
+    scales:{
+      x:{ ticks:{font:{size:10},color:'#9ca3af',maxRotation:30}, grid:{display:false} },
+      y:{ ticks:{font:{size:10},color:'#9ca3af',callback:v=>'₹'+(v/1000).toFixed(0)+'k'}, grid:{color:'rgba(0,0,0,0.04)'} }
+    }
+  }
+});
+
+// ── DONUT ──
+const pieLegend = document.getElementById('pieLegend');
+trades.forEach((t,i)=>{
+  const pct = ((t.est/totalEst)*100).toFixed(1);
+  pieLegend.innerHTML += `<div class="leg-item"><span class="leg-dot" style="background:${colors[i]}"></span>${t.ch}: ${pct}%</div>`;
+});
+new Chart(document.getElementById('donutChart'),{
+  type:'doughnut',
+  data:{
+    labels: trades.map(t=>t.name),
+    datasets:[{ data:trades.map(t=>t.est), backgroundColor:colors, borderWidth:2, borderColor:'#fff', hoverOffset:6 }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, cutout:'62%',
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>c.label+': '+inr(c.raw)+' ('+((c.raw/totalEst)*100).toFixed(1)+'%)' } } }
+  }
+});
+
+// ── LINE CHART ──
+let cumEst=0, cumRev=0;
+const cumE=[], cumR=[];
+trades.forEach(t=>{ cumEst+=t.est; cumRev+=t.rev; cumE.push(cumEst); cumR.push(cumRev); });
+new Chart(document.getElementById('lineChart'),{
+  type:'line',
+  data:{
+    labels: trades.map(t=>t.ch),
+    datasets:[
+      { label:'Estimated', data:cumE, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.07)', fill:true, tension:0.35, pointRadius:4, pointBackgroundColor:'#3b82f6' },
+      { label:'Revised',   data:cumR, borderColor:'#ea580c', backgroundColor:'rgba(234,88,12,0.05)',  fill:true, tension:0.35, pointRadius:4, pointBackgroundColor:'#ea580c', borderDash:[5,3] }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>c.dataset.label+': '+inr(c.raw) } } },
+    scales:{
+      x:{ ticks:{font:{size:11},color:'#9ca3af'}, grid:{display:false} },
+      y:{ ticks:{font:{size:10},color:'#9ca3af',callback:v=>'₹'+(v/100000).toFixed(1)+'L'}, grid:{color:'rgba(0,0,0,0.04)'} }
+    }
+  }
+});
+
+// ── RATE BARS ──
+const rateItems = [
+  { label:'Cement (6.5 bags × ₹400)', val:2600, max:7429, color:'#3b82f6' },
+  { label:'Fine aggregate (0.45m³ × ₹1800)', val:810,  max:7429, color:'#1d9e75' },
+  { label:'Coarse aggregate (0.9m³ × ₹1200)', val:1080, max:7429, color:'#7c3aed' },
+  { label:'Labour (mixing + placing)', val:1515, max:7429, color:'#d97706' },
+  { label:'Machinery (mixer + vibrator)', val:725,  max:7429, color:'#0891b2' },
+  { label:'Wastage 3% + OH 15%', val:699,  max:7429, color:'#9ca3af' },
+];
+const rb = document.getElementById('rateBars');
+rateItems.forEach(r=>{
+  const pct = Math.round((r.val/r.max)*100);
+  rb.innerHTML += `<div class="rate-bar-wrap">
+    <div class="rate-bar-label">${r.label}</div>
+    <div class="rate-bar-track"><div class="rate-bar-fill" style="width:${pct}%;background:${r.color}"></div></div>
+    <div class="rate-bar-val">${inr(r.val)}</div>
+  </div>`;
+});
+
+// ── VARIANCE TABLE ──
+const tbody = document.getElementById('varTableBody');
+let tE=0,tR=0;
+trades.forEach(t=>{
+  tE+=t.est; tR+=t.rev;
+  const v=t.rev-t.est, pct=((v/t.est)*100).toFixed(1);
+  const pill = v>0?`<span class="pill over">▲ Over ₹${Math.abs(v).toLocaleString('en-IN')}</span>`
+             : v<0?`<span class="pill under">▼ Saved ₹${Math.abs(v).toLocaleString('en-IN')}</span>`
+             : `<span class="pill ok">On budget</span>`;
+  tbody.innerHTML += `<tr>
+    <td style="font-weight:600;color:#1d4ed8">${t.ch}</td>
+    <td>${t.name}</td>
+    <td style="text-align:right;font-family:'DM Mono',monospace">${inr(t.est)}</td>
+    <td style="text-align:right;font-family:'DM Mono',monospace">${inr(t.rev)}</td>
+    <td style="text-align:right;font-family:'DM Mono',monospace;${v>0?'color:#dc2626':v<0?'color:#16a34a':''}">${v>=0?'+':'-'}${inr(Math.abs(v))}</td>
+    <td style="text-align:right;font-family:'DM Mono',monospace;${v>0?'color:#dc2626':v<0?'color:#16a34a':''}">${v>=0?'+':''}${pct}%</td>
+    <td style="text-align:center">${pill}</td>
+  </tr>`;
+});
+const tv=tR-tE;
+tbody.innerHTML += `<tr>
+  <td colspan="2">TOTAL</td>
+  <td style="text-align:right;font-family:'DM Mono',monospace">${inr(tE)}</td>
+  <td style="text-align:right;font-family:'DM Mono',monospace">${inr(tR)}</td>
+  <td style="text-align:right;font-family:'DM Mono',monospace;color:#dc2626">+${inr(tv)}</td>
+  <td style="text-align:right;font-family:'DM Mono',monospace;color:#dc2626">+${((tv/tE)*100).toFixed(1)}%</td>
+  <td style="text-align:center"><span class="pill over">Review required</span></td>
+</tr>`;
+
+// ── HORIZONTAL BAR ──
+new Chart(document.getElementById('hbarChart'),{
+  type:'bar',
+  data:{
+    labels: trades.map(t=>t.ch+' '+t.name),
+    datasets:[{ label:'Utilisation %', data:trades.map(t=>+((t.rev/t.est)*100).toFixed(1)), backgroundColor: trades.map(t=>t.rev>t.est?'#fca5a5':'#86efac'), borderRadius:4, borderSkipped:false }]
+  },
+  options:{
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>c.raw+'% of budget' } } },
+    scales:{
+      x:{ min:96, max:104, ticks:{font:{size:10},color:'#9ca3af',callback:v=>v+'%'}, grid:{color:'rgba(0,0,0,0.04)'} },
+      y:{ ticks:{font:{size:11},color:'#6b7280'}, grid:{display:false} }
+    }
+  }
+});
+
+// ── SQL RESULTS ──
+const sqlData = [
+  { trade:'RCC M25',     avg:'₹8,500', peak:'₹9,200' },
+  { trade:'Steel Fe500', avg:'₹72,000',peak:'₹75,500' },
+  { trade:'Brickwork',   avg:'₹620',   peak:'₹650' },
+  { trade:'Plastering',  avg:'₹185',   peak:'₹210' },
+];
+let sqlHtml = `<table style="width:100%;border-collapse:collapse;font-size:12px;">
+  <thead><tr>
+    <th style="text-align:left;padding:5px 8px;color:#6b7280;font-weight:600;border-bottom:1px solid #e2e6ea">Trade</th>
+    <th style="text-align:right;padding:5px 8px;color:#6b7280;font-weight:600;border-bottom:1px solid #e2e6ea">Avg rate</th>
+    <th style="text-align:right;padding:5px 8px;color:#6b7280;font-weight:600;border-bottom:1px solid #e2e6ea">Peak rate</th>
+  </tr></thead><tbody>`;
+sqlData.forEach(r=>{
+  sqlHtml+=`<tr>
+    <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;color:#1a202c">${r.trade}</td>
+    <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-family:'DM Mono',monospace;color:#1d4ed8">${r.avg}</td>
+    <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:right;font-family:'DM Mono',monospace;color:#ea580c">${r.peak}</td>
+  </tr>`;
+});
+sqlHtml += '</tbody></table>';
+document.getElementById('sqlResults').innerHTML = sqlHtml;
+
+// ── FILTER FUNCTION ──
+function filterTrade(type, btn){
+  document.querySelectorAll('.filterbar .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
